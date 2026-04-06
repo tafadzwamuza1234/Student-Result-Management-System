@@ -1,0 +1,392 @@
+import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
+import java.awt.*;
+import java.sql.*;
+
+public class StudentResultSystem {
+
+    static Connection con;
+
+    public static void main(String[] args) {
+
+        try{
+            String url="jdbc:mysql://localhost:3306/student_result_db";
+            String user="root";
+            String password="Nsreddy@118";
+
+            con=DriverManager.getConnection(url,user,password);
+
+        }catch(Exception e){
+            e.printStackTrace();
+        }
+
+        SwingUtilities.invokeLater(MainMenu::new);
+    }
+}
+
+//////////////////////////////////////////////////
+// MAIN MENU
+//////////////////////////////////////////////////
+
+class MainMenu extends JFrame{
+
+    MainMenu(){
+
+        setTitle("Result Management System");
+        setSize(400,250);
+        setLocationRelativeTo(null);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new GridLayout(3,1,10,10));
+
+        JLabel title=new JLabel("RESULT MANAGEMENT SYSTEM",JLabel.CENTER);
+
+        JButton admin=new JButton("Admin Login");
+        JButton student=new JButton("Student Login");
+
+        add(title);
+        add(admin);
+        add(student);
+
+        admin.addActionListener(e->{dispose(); new AdminLogin();});
+        student.addActionListener(e->{dispose(); new StudentLogin();});
+
+        setVisible(true);
+    }
+}
+
+//////////////////////////////////////////////////
+// ADMIN LOGIN
+//////////////////////////////////////////////////
+
+class AdminLogin extends JFrame{
+
+    JTextField user;
+    JPasswordField pass;
+
+    AdminLogin(){
+
+        setTitle("Admin Login");
+        setSize(300,200);
+        setLocationRelativeTo(null);
+        setLayout(new GridLayout(3,2,10,10));
+
+        user=new JTextField();
+        pass=new JPasswordField();
+
+        JButton login=new JButton("Login");
+
+        add(new JLabel("Username"));
+        add(user);
+
+        add(new JLabel("Password"));
+        add(pass);
+
+        add(new JLabel());
+        add(login);
+
+        login.addActionListener(e->{
+
+            try{
+
+                String sql="SELECT * FROM admins WHERE username=? AND password=?";
+
+                PreparedStatement ps=StudentResultSystem.con.prepareStatement(sql);
+
+                ps.setString(1,user.getText());
+                ps.setString(2,new String(pass.getPassword()));
+
+                ResultSet rs=ps.executeQuery();
+
+                if(rs.next()){
+
+                    dispose();
+                    new AdminDashboard(user.getText());
+
+                }else{
+
+                    JOptionPane.showMessageDialog(this,"Invalid Login");
+
+                }
+
+            }catch(Exception ex){
+                ex.printStackTrace();
+            }
+
+        });
+
+        setVisible(true);
+    }
+}
+
+//////////////////////////////////////////////////
+// ADMIN DASHBOARD
+//////////////////////////////////////////////////
+
+class AdminDashboard extends JFrame{
+
+    DefaultTableModel model;
+    JTable table;
+
+    AdminDashboard(String admin){
+
+        setTitle("Admin Dashboard - "+admin);
+        setSize(800,500);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout());
+
+        JPanel top=new JPanel();
+
+        JButton add=new JButton("Add Student");
+        JButton delete=new JButton("Delete Student");
+        JButton refresh=new JButton("Refresh");
+        JButton logout=new JButton("Logout");
+
+        top.add(add);
+        top.add(delete);
+        top.add(refresh);
+        top.add(logout);
+
+        add(top,BorderLayout.NORTH);
+
+        model=new DefaultTableModel(
+        new String[]{"Roll","Name","Branch","Phone","M1","M2","M3"},0);
+
+        table=new JTable(model);
+
+        add(new JScrollPane(table),BorderLayout.CENTER);
+
+        loadStudents();
+
+        add.addActionListener(e->new AddStudentDialog(this));
+        delete.addActionListener(e->deleteStudent());
+        refresh.addActionListener(e->loadStudents());
+        logout.addActionListener(e->{dispose(); new MainMenu();});
+
+        setVisible(true);
+    }
+
+    void loadStudents(){
+
+        model.setRowCount(0);
+
+        try{
+
+            Statement st=StudentResultSystem.con.createStatement();
+
+            ResultSet rs=st.executeQuery("SELECT * FROM students");
+
+            while(rs.next()){
+
+                model.addRow(new Object[]{
+                rs.getInt("roll"),
+                rs.getString("name"),
+                rs.getString("branch"),
+                rs.getString("phone"),
+                rs.getInt("m1"),
+                rs.getInt("m2"),
+                rs.getInt("m3")
+                });
+
+            }
+
+        }catch(Exception e){
+            e.printStackTrace();
+        }
+    }
+
+    void deleteStudent(){
+
+        int row=table.getSelectedRow();
+
+        if(row>=0){
+
+            int roll=(int)model.getValueAt(row,0);
+
+            try{
+
+                PreparedStatement ps=
+                StudentResultSystem.con.prepareStatement("DELETE FROM students WHERE roll=?");
+
+                ps.setInt(1,roll);
+
+                ps.executeUpdate();
+
+                loadStudents();
+
+            }catch(Exception e){
+                e.printStackTrace();
+            }
+        }
+    }
+}
+
+//////////////////////////////////////////////////
+// ADD STUDENT
+//////////////////////////////////////////////////
+
+class AddStudentDialog extends JDialog{
+
+    AddStudentDialog(AdminDashboard parent){
+
+        super(parent,"Add Student",true);
+
+        setSize(300,350);
+        setLayout(new GridLayout(8,2,5,5));
+        setLocationRelativeTo(parent);
+
+        JTextField roll=new JTextField();
+        JTextField name=new JTextField();
+        JTextField branch=new JTextField();
+        JTextField phone=new JTextField();
+        JTextField m1=new JTextField();
+        JTextField m2=new JTextField();
+        JTextField m3=new JTextField();
+
+        add(new JLabel("Roll"));
+        add(roll);
+
+        add(new JLabel("Name"));
+        add(name);
+
+        add(new JLabel("Branch"));
+        add(branch);
+
+        add(new JLabel("Phone"));
+        add(phone);
+
+        add(new JLabel("Subject1"));
+        add(m1);
+
+        add(new JLabel("Subject2"));
+        add(m2);
+
+        add(new JLabel("Subject3"));
+        add(m3);
+
+        JButton save=new JButton("Save");
+
+        add(new JLabel());
+        add(save);
+
+        save.addActionListener(e->{
+
+            try{
+
+                String sql="INSERT INTO students VALUES(?,?,?,?,?,?,?)";
+
+                PreparedStatement ps=StudentResultSystem.con.prepareStatement(sql);
+
+                ps.setInt(1,Integer.parseInt(roll.getText()));
+                ps.setString(2,name.getText());
+                ps.setString(3,branch.getText());
+                ps.setString(4,phone.getText());
+                ps.setInt(5,Integer.parseInt(m1.getText()));
+                ps.setInt(6,Integer.parseInt(m2.getText()));
+                ps.setInt(7,Integer.parseInt(m3.getText()));
+
+                ps.executeUpdate();
+
+                parent.loadStudents();
+
+                dispose();
+
+            }catch(Exception ex){
+
+                JOptionPane.showMessageDialog(this,"Invalid Input");
+
+            }
+
+        });
+
+        setVisible(true);
+    }
+}
+
+//////////////////////////////////////////////////
+// STUDENT LOGIN WITH OTP
+//////////////////////////////////////////////////
+
+class StudentLogin extends JFrame{
+
+    StudentLogin(){
+
+        setTitle("Student Login");
+        setSize(300,200);
+        setLocationRelativeTo(null);
+        setLayout(new GridLayout(2,2,5,5));
+
+        JTextField rollField=new JTextField();
+
+        JButton view=new JButton("Get OTP");
+
+        add(new JLabel("Enter Roll Number"));
+        add(rollField);
+
+        add(new JLabel());
+        add(view);
+
+        view.addActionListener(e->{
+
+            try{
+
+                String sql="SELECT * FROM students WHERE roll=?";
+
+                PreparedStatement ps=
+                StudentResultSystem.con.prepareStatement(sql);
+
+                ps.setInt(1,Integer.parseInt(rollField.getText()));
+
+                ResultSet rs=ps.executeQuery();
+
+                if(rs.next()){
+
+                    int m1=rs.getInt("m1");
+                    int m2=rs.getInt("m2");
+                    int m3=rs.getInt("m3");
+
+                    int total=m1+m2+m3;
+
+                    double avg=total/3.0;
+
+                    String result=(m1>=40 && m2>=40 && m3>=40)?"Pass":"Fail";
+
+                    String otp=String.valueOf((int)(Math.random()*9000)+1000);
+
+                    JOptionPane.showMessageDialog(this,"OTP : "+otp);
+
+                    String entered=JOptionPane.showInputDialog("Enter OTP");
+
+                    if(entered!=null && entered.equals(otp)){
+
+                        JOptionPane.showMessageDialog(this,
+                        "Name : "+rs.getString("name")+
+                        "\nBranch : "+rs.getString("branch")+
+                        "\nM1 : "+m1+
+                        "\nM2 : "+m2+
+                        "\nM3 : "+m3+
+                        "\nTotal : "+total+
+                        "\nAverage : "+avg+
+                        "\nResult : "+result);
+
+                    }else{
+
+                        JOptionPane.showMessageDialog(this,"Wrong OTP");
+
+                    }
+
+                }
+                else{
+
+                    JOptionPane.showMessageDialog(this,"Student Not Found");
+
+                }
+
+            }catch(Exception ex){
+                ex.printStackTrace();
+            }
+
+        });
+
+        setVisible(true);
+    }
+}
